@@ -1,0 +1,24 @@
+name: 문제 신고 / Bug report
+description: 앱이 예상과 다르게 동작할 때 / When the app does not work as expected
+body:
+  - type: markdown
+    attributes:
+      value: |
+        이 글은 누구나 볼 수 있습니다. **비밀번호, 시리얼 번호, UUID, MAC 주소, 라이선스 키**는 지우고 올려 주세요.
+        This report is public. Remove **passwords, serial numbers, UUIDs, MAC addresses and licence keys** first.
+  - type: input
+    id: app
+    attributes: { label: 앱 버전 / App version, placeholder: 1.8.0 }
+    validations: { required: true }
+  - type: input
+    id: os
+    attributes: { label: 운영체제 / Operating system, placeholder: "Windows 11, macOS 26" }
+    validations: { required: true }
+  - type: input
+    id: server
+    attributes: { label: 서버와 iLO 펌웨어 / Server and iLO firmware, placeholder: "MicroServer Gen8, iLO 4 2.82" }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: 한 일과 결과 / What you did and what happened }
+    validations: { required: true }

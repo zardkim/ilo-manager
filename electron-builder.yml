@@ -1,0 +1,38 @@
+appId: kr.pe.nurilab.ilomanager
+productName: iLO Manager
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+extraResources:
+  - LICENSE
+  - THIRD-PARTY-NOTICES.txt
+afterPack: scripts/mac-uuid.cjs
+electronLanguages: [ko, en-US]
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+mac:
+  target:
+    - target: dmg
+      arch: [universal]
+  category: public.app-category.utilities
+  # No Apple certificate: signed ad hoc, which cannot use the hardened runtime.
+  identity: "-"
+  hardenedRuntime: false
+  artifactName: iLO-Manager-${version}.${ext}
+  extendInfo:
+    NSLocalNetworkUsageDescription: iLO Manager connects to the iLO devices on your local network.
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  installerLanguages: [en_US, ko_KR]
+  artifactName: iLO-Manager-Setup-${version}.${ext}
+publish: null
