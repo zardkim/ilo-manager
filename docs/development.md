@@ -35,7 +35,7 @@ Electron, TypeScript, Vue 3, vue-i18n, electron-vite, vitest, electron-builder, 
 | `src/shared` | 공통 타입, 오류 코드 |
 | `src/locales` | 한국어와 영어 문구 |
 | `tests` | 테스트. 모의 iLO 사용 |
-| `scripts` | 빌드, 업데이트 서명, 도움말 스크린샷 |
+| `scripts` | 빌드, 도움말 스크린샷 |
 
 ## 규칙
 
@@ -47,5 +47,5 @@ Electron, TypeScript, Vue 3, vue-i18n, electron-vite, vitest, electron-builder, 
 
 - 버그와 제안은 Issues에 올려 주세요. 이 저장소의 `main`은 릴리스할 때마다 원본에서 내보냅니다. 받아들인 Pull Request는
   원본에 먼저 반영한 뒤 다음 릴리스에 포함합니다.
-- 직접 빌드해 배포할 때는 `src/main/updater.ts`의 주소와 공개 키를 본인 것으로 바꾸세요. 그대로 두면 이 저장소의
+- 직접 빌드해 배포할 때는 `src/main/updater.ts`의 주소를 본인 것으로 바꾸세요. 그대로 두면 이 저장소의
   업데이트를 받습니다.

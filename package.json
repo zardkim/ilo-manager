@@ -1,7 +1,7 @@
 {
   "name": "ilomanager",
   "productName": "iLO Manager",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "LAN-only desktop manager for HPE iLO 4",
   "author": "nuricom",
   "license": "MIT",

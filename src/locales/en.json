@@ -90,7 +90,7 @@
     "internal": "An internal app error occurred.",
     "save_failed": "The file could not be saved. Choose another location.",
     "update_unavailable": "Cannot check for updates on GitHub. Check your internet connection.",
-    "update_invalid": "The update was not installed because its signature is not valid.",
+    "update_invalid": "The update was not installed because the file is damaged or not valid. Try again in a moment.",
     "update_failed": "The installer could not be started.",
     "power_busy": "Another power action is in progress on this device.",
     "power_state": "The command was not sent because it does not fit the current power state.",
@@ -285,7 +285,7 @@
     },
     "data": {
       "title": "Data and updates",
-      "body": "Devices, events and the action history are stored only on this PC.\nThe app connects only to your registered iLO. It contacts GitHub on the internet only when you check for updates, and sends no device data. An image used as virtual media can be read only by that iLO, and only while it is connected.\nUpdates are installed only when their signature is valid."
+      "body": "Devices, events and the action history are stored only on this PC.\nThe app connects only to your registered iLO. It contacts GitHub on the internet only when you check for updates, and sends no device data. An image used as virtual media can be read only by that iLO, and only while it is connected.\nAn update is installed only when it matches the SHA-256 published on GitHub."
     }
   },
   "console": {

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { mkdir, rename, rm } from 'node:fs/promises'
 import http from 'node:http'
@@ -12,14 +12,10 @@ import { AppError } from './errors'
 /** The only address outside the LAN, and only used when the user asks for it. */
 const SOURCE = 'https://github.com/zardkim/ilo-manager/releases'
 const MAX_REDIRECTS = 5
-/** Matches the private key that scripts/sign-update.mjs signs with. */
-const PUBLIC_KEY = 'MCowBQYDK2VwAyEAa1H65cfDyjdMSK5pnCXMPCEAJdD7b7wN9n3/mn9R5eE='
 const MAX_INSTALLER = 400 * 1024 * 1024
 const IDLE_MS = 20_000
 
-interface Manifest { version: string; file: string; size: number; sha256: string }
-
-const VERSION = /^\d{1,5}\.\d{1,5}\.\d{1,5}$/
+interface Release { version: string; file: string; sha256: string }
 
 export function isNewer(candidate: string, current: string): boolean {
   const a = candidate.split('.').map(Number)
@@ -30,35 +26,28 @@ export function isNewer(candidate: string, current: string): boolean {
   return false
 }
 
-/** Nothing that was downloaded is trusted before this passes. */
-export function readManifest(text: string, key: KeyObject, mac: boolean): Manifest {
-  try {
-    const { payload, signature } = JSON.parse(text) as { payload: string; signature: string }
-    if (!verify(null, Buffer.from(payload, 'utf8'), key, Buffer.from(signature, 'base64'))) throw new Error()
-    const m = JSON.parse(payload) as Manifest
-    const valid = VERSION.test(m.version) && m.file === (mac ? `iLO-Manager-${m.version}.dmg` : `iLO-Manager-Setup-${m.version}.exe`) &&
-      Number.isInteger(m.size) && m.size > 0 && m.size <= MAX_INSTALLER && /^[0-9a-f]{64}$/.test(m.sha256)
-    if (!valid) throw new Error()
-    return m
-  } catch {
-    throw new AppError('update_invalid')
+/** Finds this system's file in the release's SHA256SUMS; its name has the version. */
+export function readSums(text: string, mac: boolean): Release {
+  const name = mac ? /^iLO-Manager-(\d{1,5}\.\d{1,5}\.\d{1,5})\.dmg$/ : /^iLO-Manager-Setup-(\d{1,5}\.\d{1,5}\.\d{1,5})\.exe$/
+  for (const line of text.split(/\r?\n/)) {
+    const [, sha256, file] = /^([0-9a-f]{64}) [ *](\S+)$/.exec(line) ?? []
+    const version = file && name.exec(file)?.[1]
+    if (sha256 && file && version) return { version, file, sha256 }
   }
+  throw new AppError('update_invalid')
 }
 
 export class Updater {
-  private available: Manifest | null = null
+  private available: Release | null = null
   private received = 0
-  private readonly key: KeyObject
+  private size = 0
 
   constructor(
     private readonly current: string,
     private readonly folder: string,
     private readonly source = SOURCE,
-    publicKey = PUBLIC_KEY,
     private readonly mac = process.platform === 'darwin'
-  ) {
-    this.key = createPublicKey({ key: Buffer.from(publicKey, 'base64'), format: 'der', type: 'spki' })
-  }
+  ) {}
 
   /** GitHub redirects to its file servers; no other server is followed. */
   private open(path: string): Promise<http.IncomingMessage> {
@@ -94,9 +83,9 @@ export class Updater {
   }
 
   async check(): Promise<UpdateInfo> {
-    const manifest = readManifest(await this.text(`/latest/download/update${this.mac ? '-mac' : ''}.json`), this.key, this.mac)
-    // Older versions are ignored, so a replayed old release cannot downgrade.
-    this.available = isNewer(manifest.version, this.current) ? manifest : null
+    const release = readSums(await this.text('/latest/download/SHA256SUMS'), this.mac)
+    // Older versions are ignored, so an update never downgrades.
+    this.available = isNewer(release.version, this.current) ? release : null
     return this.info()
   }
 
@@ -105,36 +94,37 @@ export class Updater {
       current: this.current,
       manual: this.mac,
       available: this.available?.version ?? null,
-      percent: this.available ? Math.floor((this.received / this.available.size) * 100) : 0
+      percent: this.size ? Math.min(100, Math.floor((this.received / this.size) * 100)) : 0
     }
   }
 
-  /** Returns the path of an installer whose hash matched the signed manifest. */
+  /** Returns the path of an installer whose hash matched SHA256SUMS. */
   async download(): Promise<string> {
-    const manifest = this.available
-    if (!manifest) throw new AppError('update_unavailable')
-    const target = join(this.folder, manifest.file)
+    const release = this.available
+    if (!release) throw new AppError('update_unavailable')
+    const target = join(this.folder, release.file)
     const partial = `${target}.part`
-    this.received = 0
+    this.received = this.size = 0
     await rm(this.folder, { recursive: true, force: true })
     await mkdir(this.folder, { recursive: true })
     const hash = createHash('sha256')
-    const res = await this.open(`/download/v${manifest.version}/${manifest.file}`)
+    const res = await this.open(`/download/v${release.version}/${release.file}`)
+    this.size = Number(res.headers['content-length']) || 0
     const track = async function* (this: Updater, source: AsyncIterable<Buffer>): AsyncGenerator<Buffer> {
       for await (const chunk of source) {
         this.received += chunk.length
-        if (this.received > manifest.size) throw new AppError('update_invalid')
+        if (this.received > MAX_INSTALLER) throw new AppError('update_invalid')
         hash.update(chunk)
         yield chunk
       }
     }.bind(this)
     try {
       await pipeline(res, track, createWriteStream(partial))
-      if (this.received !== manifest.size || hash.digest('hex') !== manifest.sha256) throw new AppError('update_invalid')
+      if (hash.digest('hex') !== release.sha256) throw new AppError('update_invalid')
       await rename(partial, target)
       return target
     } catch (e) {
-      this.received = 0
+      this.received = this.size = 0
       await rm(this.folder, { recursive: true, force: true })
       throw e instanceof AppError ? e : new AppError('update_unavailable')
     }
